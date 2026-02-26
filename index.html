@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025 Tax Strategy Simulator: Wages vs. Wealth</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Background: Stone-50 (#fafaf9) -->
+    <!-- Primary Text: Stone-800 (#292524) -->
+    <!-- Accents: Amber-600 (Money/Gold), Stone-500 (Secondary text) -->
+    <!-- Charts: Soft Blues and Oranges for contrast but harmony -->
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        stone: {
+                            50: '#fafaf9',
+                            100: '#f5f5f4',
+                            200: '#e7e5e4',
+                            800: '#292524',
+                            900: '#1c1917',
+                        },
+                        amber: {
+                            600: '#d97706',
+                            700: '#b45309',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fafaf9; /* stone-50 */
+            color: #292524; /* stone-800 */
+        }
+        
+        /* Chart Container Styling - MANDATORY */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+
+        /* Custom Scrollbar for clean look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e7e5e4; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #a8a29e; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #78716c; 
+        }
+
+        .tab-active {
+            border-bottom: 3px solid #d97706;
+            color: #d97706;
+            font-weight: 600;
+        }
+        
+        .tab-inactive {
+            color: #78716c;
+            border-bottom: 3px solid transparent;
+        }
+        
+        .tab-inactive:hover {
+            color: #44403c;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+    <!-- Application Structure Plan:
+        1. Header: Title and core concept intro.
+        2. Navigation: Tabs to switch between "Learn the Rules" (Reference), "Persona Simulator" (The core 4 scenarios), and "Calculator" (Custom exploration).
+        3. Main Content Area: Dynamic container.
+           - 'Reference': Tables of 2025 brackets (static but clean).
+           - 'Personas': A side-by-side or tabbed view of Alex, Jordan, Casey, Morgan. Each has a specific interactive module solving their specific worksheet problem.
+           - 'Calculator': A progressive tax visualizer allowing students to input any wage and see the buckets fill up.
+        4. Footer: Reflection questions.
+        
+        Why this structure? It separates the "Theory" (Reference) from the "Practice" (Personas) and allows for "Free Play" (Calculator), catering to different learning styles.
+    -->
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-stone-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <span class="text-3xl">🏛️</span>
+                <div>
+                    <h1 class="text-xl font-bold text-stone-900 tracking-tight">Tax Strategy Simulator 2025</h1>
+                    <p class="text-xs text-stone-500 font-medium uppercase tracking-wider">Active Wages vs. Long-Term Wealth</p>
+                </div>
+            </div>
+            <div class="hidden md:block text-sm text-stone-500 text-right">
+                Based on 2025 Federal Brackets<br>Single Filer Status
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="bg-white border-b border-stone-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex space-x-8 -mb-px overflow-x-auto">
+                <button onclick="switchTab('personas')" id="tab-personas" class="tab-active py-4 px-1 whitespace-nowrap transition-colors duration-200">
+                    Strategy Scenarios
+                </button>
+                <button onclick="switchTab('calculator')" id="tab-calculator" class="tab-inactive py-4 px-1 whitespace-nowrap transition-colors duration-200">
+                    Interactive Calculator
+                </button>
+                <button onclick="switchTab('reference')" id="tab-reference" class="tab-inactive py-4 px-1 whitespace-nowrap transition-colors duration-200">
+                    2025 Tax Reference
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+
+        <!-- Visualization & Content Choices:
+             1. Personas: Uses a selector to swap content. Each persona has a unique 'Strategy Module'. 
+                - Alex: Bar chart showing income vs threshold. Interaction: Add extra income to see if it crosses the line.
+                - Jordan: Comparison cards for Short vs Long term. Interaction: Toggle switch.
+                - Casey: Real Estate ROI. Interaction: Compare Tax Bill A vs Tax Bill B.
+                - Morgan: Compensation package selector. Interaction: Choose Salary vs Equity.
+             2. Calculator: Stacked bar chart to visualize progressive brackets filling up. This makes the concept of "Marginal Tax Rate" intuitive.
+             3. Reference: Clean HTML tables.
+             
+             CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. All charts are Chart.js in canvas.
+        -->
+
+        <!-- SECTION: PERSONA SCENARIOS -->
+        <section id="view-personas" class="animate-fade-in block">
+            <div class="mb-8">
+                <h2 class="text-2xl font-bold text-stone-800 mb-2">The Transition Plan</h2>
+                <p class="text-stone-600 max-w-3xl">
+                    Explore four different financial lives. For each person, we calculate their current tax burden on wages and propose a strategy to shift towards lower-taxed capital gains. Select a persona below to begin their transition.
+                </p>
+            </div>
+
+            <!-- Persona Selector -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                <button onclick="loadPersona('alex')" id="btn-alex" class="persona-btn p-4 rounded-xl border-2 border-amber-600 bg-amber-50 text-left transition-all shadow-sm">
+                    <div class="font-bold text-stone-900">1. Alex</div>
+                    <div class="text-sm text-stone-600">Entry-Level</div>
+                    <div class="text-xs text-stone-500 mt-1">$45k/yr</div>
+                </button>
+                <button onclick="loadPersona('jordan')" id="btn-jordan" class="persona-btn p-4 rounded-xl border-2 border-transparent bg-white hover:border-stone-300 text-left transition-all shadow-sm">
+                    <div class="font-bold text-stone-900">2. Jordan</div>
+                    <div class="text-sm text-stone-600">Manager</div>
+                    <div class="text-xs text-stone-500 mt-1">$95k/yr</div>
+                </button>
+                <button onclick="loadPersona('casey')" id="btn-casey" class="persona-btn p-4 rounded-xl border-2 border-transparent bg-white hover:border-stone-300 text-left transition-all shadow-sm">
+                    <div class="font-bold text-stone-900">3. Casey</div>
+                    <div class="text-sm text-stone-600">Consultant</div>
+                    <div class="text-xs text-stone-500 mt-1">$210k/yr</div>
+                </button>
+                <button onclick="loadPersona('morgan')" id="btn-morgan" class="persona-btn p-4 rounded-xl border-2 border-transparent bg-white hover:border-stone-300 text-left transition-all shadow-sm">
+                    <div class="font-bold text-stone-900">4. Morgan</div>
+                    <div class="text-sm text-stone-600">Executive</div>
+                    <div class="text-xs text-stone-500 mt-1">$750k/yr</div>
+                </button>
+            </div>
+
+            <!-- Dynamic Persona Content -->
+            <div class="bg-white rounded-2xl shadow-lg border border-stone-200 overflow-hidden">
+                
+                <!-- Persona Header -->
+                <div class="bg-stone-50 px-6 py-4 border-b border-stone-200 flex flex-col md:flex-row justify-between items-start md:items-center">
+                    <div>
+                        <h3 id="persona-name" class="text-xl font-bold text-stone-800">Scenario 1: Alex</h3>
+                        <p id="persona-role" class="text-sm text-stone-500">The Entry-Level Professional</p>
+                    </div>
+                    <div class="mt-2 md:mt-0 bg-white px-4 py-2 rounded-lg border border-stone-200 shadow-sm">
+                        <span class="text-xs text-stone-400 font-bold uppercase tracking-wider">Gross Annual Wage</span>
+                        <div id="persona-wage" class="text-lg font-bold text-stone-900 font-mono">$45,000</div>
+                    </div>
+                </div>
+
+                <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    
+                    <!-- Left Column: Current Reality (Calculations) -->
+                    <div class="space-y-6">
+                        <h4 class="font-semibold text-stone-700 flex items-center">
+                            <span class="bg-stone-200 text-stone-600 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">A</span>
+                            Current Tax Calculation (Active Wage)
+                        </h4>
+                        
+                        <div class="bg-stone-50 p-4 rounded-xl border border-stone-200 space-y-3 text-sm">
+                            <div class="flex justify-between">
+                                <span>Gross Wage</span>
+                                <span class="font-mono" id="calc-gross">$45,000</span>
+                            </div>
+                            <div class="flex justify-between text-stone-500">
+                                <span>- Standard Deduction</span>
+                                <span class="font-mono text-red-400">-$15,750</span>
+                            </div>
+                            <div class="border-t border-stone-300 my-2"></div>
+                            <div class="flex justify-between font-bold">
+                                <span>= Taxable Income</span>
+                                <span class="font-mono text-stone-800" id="calc-taxable">$29,250</span>
+                            </div>
+                        </div>
+
+                        <!-- Progressive Bracket Breakdown List -->
+                        <div id="bracket-breakdown" class="space-y-2 text-sm">
+                            <!-- JS populated -->
+                        </div>
+
+                        <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 flex justify-between items-center">
+                            <span class="font-bold text-amber-900">Total Federal Tax Owed</span>
+                            <span class="font-bold text-2xl text-amber-700 font-mono" id="calc-total">$3,272</span>
+                        </div>
+                        
+                        <div class="chart-container h-48">
+                            <canvas id="taxDistributionChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: The Strategy (Interactive) -->
+                    <div class="bg-stone-900 rounded-xl p-6 text-white relative overflow-hidden">
+                        <div class="absolute top-0 right-0 p-4 opacity-10 text-9xl">💡</div>
+                        
+                        <h4 class="font-semibold text-amber-400 flex items-center mb-4 relative z-10">
+                            <span class="bg-amber-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">B</span>
+                            Strategy: <span id="strategy-title" class="ml-1">The 0% Play</span>
+                        </h4>
+
+                        <p id="strategy-desc" class="text-stone-300 text-sm mb-6 relative z-10 leading-relaxed">
+                            Alex has extra cash. We need to determine how to pay 0% tax on investment growth.
+                        </p>
+
+                        <!-- Interactive Module Container -->
+                        <div id="strategy-module" class="bg-stone-800 rounded-lg p-5 border border-stone-700 relative z-10">
+                            <!-- Dynamic Strategy Content Injected Here -->
+                        </div>
+                        
+                        <!-- Takeaway Box -->
+                        <div id="strategy-takeaway" class="mt-6 p-4 bg-amber-900/30 border border-amber-700/50 rounded-lg text-sm text-amber-200 relative z-10">
+                            <!-- Dynamic Takeaway -->
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: CALCULATOR -->
+        <section id="view-calculator" class="hidden">
+            <div class="mb-8">
+                <h2 class="text-2xl font-bold text-stone-800 mb-2">Income Tax Calculator</h2>
+                <p class="text-stone-600 max-w-3xl">
+                    Visualize how progressive tax brackets fill up like buckets. Enter any income amount to see the marginal tax impact.
+                </p>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-lg border border-stone-200 p-6 md:p-8">
+                <div class="max-w-xl mx-auto mb-10">
+                    <label class="block text-sm font-medium text-stone-700 mb-2">Annual Gross Income (Single Filer)</label>
+                    <div class="relative rounded-md shadow-sm">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <span class="text-stone-500 sm:text-lg">$</span>
+                        </div>
+                        <input type="number" id="custom-income" class="focus:ring-amber-500 focus:border-amber-500 block w-full pl-8 pr-12 py-3 sm:text-lg border-stone-300 rounded-md" placeholder="50000" value="65000">
+                    </div>
+                    <button onclick="calculateCustomTax()" class="mt-4 w-full bg-stone-800 hover:bg-stone-900 text-white font-bold py-3 px-4 rounded-lg transition-colors">
+                        Calculate Tax Burden
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                    <div class="chart-container">
+                        <canvas id="customTaxChart"></canvas>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <h3 class="font-bold text-lg text-stone-800 border-b pb-2">Results Breakdown</h3>
+                        
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-stone-600">Taxable Income (after $15,750 ded.)</span>
+                            <span id="res-taxable" class="font-mono font-bold">$49,250</span>
+                        </div>
+                        
+                        <div class="flex justify-between items-center text-lg">
+                            <span class="font-bold text-stone-800">Total Tax Owed</span>
+                            <span id="res-total" class="font-mono font-bold text-amber-600">$5,738</span>
+                        </div>
+                        
+                        <div class="bg-stone-100 p-4 rounded-lg mt-4">
+                            <div class="text-xs text-stone-500 uppercase font-bold mb-1">Effective Tax Rate</div>
+                            <div class="text-2xl font-bold text-stone-900" id="res-effective">8.8%</div>
+                            <div class="text-xs text-stone-500 mt-1">Percentage of gross income paid to IRS</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: REFERENCE -->
+        <section id="view-reference" class="hidden">
+            <div class="mb-8">
+                <h2 class="text-2xl font-bold text-stone-800 mb-2">2025 Tax Reference Guide</h2>
+                <p class="text-stone-600 max-w-3xl">
+                    Official tax brackets and Standard Deduction for Single Filers in 2025.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-white rounded-xl shadow border border-stone-200 overflow-hidden">
+                    <div class="bg-stone-50 px-6 py-4 border-b border-stone-200">
+                        <h3 class="font-bold text-stone-800">1. Federal Income Tax Brackets (Active Wages)</h3>
+                    </div>
+                    <div class="p-6">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full text-sm">
+                                <thead>
+                                    <tr class="text-left text-stone-500 border-b">
+                                        <th class="pb-2 font-medium">Rate</th>
+                                        <th class="pb-2 font-medium">Taxable Income Range</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-stone-700 divide-y">
+                                    <tr><td class="py-2 font-bold text-amber-600">10%</td><td class="py-2">$0 – $11,925</td></tr>
+                                    <tr><td class="py-2 font-bold text-amber-600">12%</td><td class="py-2">$11,926 – $48,475</td></tr>
+                                    <tr><td class="py-2 font-bold text-amber-600">22%</td><td class="py-2">$48,476 – $103,350</td></tr>
+                                    <tr><td class="py-2 font-bold text-amber-600">24%</td><td class="py-2">$103,351 – $197,300</td></tr>
+                                    <tr><td class="py-2 font-bold text-amber-600">32%</td><td class="py-2">$197,301 – $250,525</td></tr>
+                                    <tr><td class="py-2 font-bold text-amber-600">35%</td><td class="py-2">$250,526 – $626,350</td></tr>
+                                    <tr><td class="py-2 font-bold text-amber-600">37%</td><td class="py-2">Over $626,350</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="text-xs text-stone-500 mt-4">* Standard Deduction: $15,750</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow border border-stone-200 overflow-hidden">
+                    <div class="bg-stone-50 px-6 py-4 border-b border-stone-200">
+                        <h3 class="font-bold text-stone-800">2. Long-Term Capital Gains Rates (Passive)</h3>
+                        <p class="text-xs text-stone-500">Assets held > 1 year</p>
+                    </div>
+                    <div class="p-6">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full text-sm">
+                                <thead>
+                                    <tr class="text-left text-stone-500 border-b">
+                                        <th class="pb-2 font-medium">Rate</th>
+                                        <th class="pb-2 font-medium">Taxable Income Threshold</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-stone-700 divide-y">
+                                    <tr><td class="py-2 font-bold text-green-600">0%</td><td class="py-2">$0 – $48,350</td></tr>
+                                    <tr><td class="py-2 font-bold text-green-600">15%</td><td class="py-2">$48,351 – $533,400</td></tr>
+                                    <tr><td class="py-2 font-bold text-green-600">20%</td><td class="py-2">Over $533,400</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-stone-800 text-stone-400 py-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h3 class="text-white font-bold text-lg mb-2">Final Reflection</h3>
+            <p class="mb-4 text-sm">Why does the government tax long-term investments at a lower rate than active work? Does this system benefit the "Worker" or the "Investor" more?</p>
+            <div class="border-t border-stone-700 pt-4 text-xs">
+                Calculations based on 2025 projected IRS data. For educational purposes only.
+            </div>
+        </div>
+    </footer>
+
+    <!-- LOGIC -->
+    <script>
+        // --- DATA CONSTANTS ---
+        const STANDARD_DEDUCTION = 15750;
+
+        const WAGE_BRACKETS = [
+            { limit: 11925, rate: 0.10 },
+            { limit: 48475, rate: 0.12 },
+            { limit: 103350, rate: 0.22 },
+            { limit: 197300, rate: 0.24 },
+            { limit: 250525, rate: 0.32 },
+            { limit: 626350, rate: 0.35 },
+            { limit: Infinity, rate: 0.37 }
+        ];
+
+        const LTCG_BRACKETS = [
+            { limit: 48350, rate: 0.00 },
+            { limit: 533400, rate: 0.15 },
+            { limit: Infinity, rate: 0.20 }
+        ];
+
+        const PERSONAS = {
+            alex: {
+                name: "Alex",
+                role: "The Entry-Level Professional",
+                gross: 45000,
+                strategyTitle: "The 0% Play",
+                strategyDesc: "Alex has taxable income of $29,250 (Wage - Deduction). This is well below the $48,350 threshold for the 0% Capital Gains rate.",
+                type: "slider" // Custom interactive type
+            },
+            jordan: {
+                name: "Jordan",
+                role: "The Mid-Career Manager",
+                gross: 95000,
+                strategyTitle: "The Dividend Shift",
+                strategyDesc: "Jordan is considering Day Trading (Short-term) vs. Dividend Growth (Long-term) with a $10,000 profit target.",
+                type: "toggle"
+            },
+            casey: {
+                name: "Casey",
+                role: "The Specialized Consultant",
+                gross: 210000,
+                strategyTitle: "The Real Estate Exit",
+                strategyDesc: "Casey earns a high salary (32% bracket). If Casey sells a rental property for a $200,000 profit, timing is everything.",
+                type: "compare"
+            },
+            morgan: {
+                name: "Morgan",
+                role: "The Executive",
+                gross: 750000,
+                strategyTitle: "Equity over Salary",
+                strategyDesc: "Morgan can take a $100k raise or $100k in stock options vesting in 2 years. At this level, the tax gap is massive.",
+                type: "binary"
+            }
+        };
+
+        // --- GLOBAL STATE ---
+        let currentPersona = 'alex';
+        let charts = {};
+
+        // --- TAX LOGIC ---
+        function calculateTax(grossIncome) {
+            let taxable = Math.max(0, grossIncome - STANDARD_DEDUCTION);
+            let taxOwed = 0;
+            let breakdown = [];
+            let previousLimit = 0;
+            
+            // Calculate Active Wage Tax
+            for (let bracket of WAGE_BRACKETS) {
+                if (taxable > previousLimit) {
+                    let taxableInBracket = Math.min(taxable, bracket.limit) - previousLimit;
+                    let taxInBracket = taxableInBracket * bracket.rate;
+                    taxOwed += taxInBracket;
+                    breakdown.push({
+                        rate: bracket.rate,
+                        amount: taxableInBracket,
+                        tax: taxInBracket
+                    });
+                    previousLimit = bracket.limit;
+                } else {
+                    break;
+                }
+            }
+            return { taxable, taxOwed, breakdown };
+        }
+
+        function calculateLTCG(taxableIncome, gainAmount) {
+            // Simplified LTCG Calculation:
+            // LTCG rate is determined by Total Taxable Income (Wage Taxable + Gain).
+            // This is a simplified educational model assuming gain sits 'on top' of wage.
+            
+            let totalTaxable = taxableIncome + gainAmount;
+            let taxOnGain = 0;
+            
+            // Determine rate based on total taxable figure
+            let rate = 0;
+            if (totalTaxable <= 48350) rate = 0;
+            else if (totalTaxable <= 533400) rate = 0.15;
+            else rate = 0.20;
+            
+            taxOnGain = gainAmount * rate;
+            return { rate, taxOnGain };
+        }
+
+        // --- UI UPDATERS ---
+
+        function switchTab(tabName) {
+            // Hide all views
+            ['personas', 'calculator', 'reference'].forEach(view => {
+                document.getElementById('view-' + view).classList.add('hidden');
+                document.getElementById('tab-' + view).classList.remove('tab-active');
+                document.getElementById('tab-' + view).classList.add('tab-inactive');
+            });
+
+            // Show selected
+            document.getElementById('view-' + tabName).classList.remove('hidden');
+            document.getElementById('tab-' + tabName).classList.add('tab-active');
+            document.getElementById('tab-' + tabName).classList.remove('tab-inactive');
+
+            if(tabName === 'calculator') calculateCustomTax();
+        }
+
+        function loadPersona(id) {
+            currentPersona = id;
+            const p = PERSONAS[id];
+            
+            // Update Buttons
+            document.querySelectorAll('.persona-btn').forEach(btn => {
+                btn.classList.remove('border-amber-600', 'bg-amber-50');
+                btn.classList.add('border-transparent', 'bg-white');
+            });
+            const activeBtn = document.getElementById('btn-'+id);
+            activeBtn.classList.remove('border-transparent', 'bg-white');
+            activeBtn.classList.add('border-amber-600', 'bg-amber-50');
+
+            // Update Header info
+            document.getElementById('persona-name').innerText = `Scenario: ${p.name}`;
+            document.getElementById('persona-role').innerText = p.role;
+            document.getElementById('persona-wage').innerText = `$${p.gross.toLocaleString()}`;
+
+            // Calculate & Display Current Tax
+            const taxData = calculateTax(p.gross);
+            
+            document.getElementById('calc-gross').innerText = `$${p.gross.toLocaleString()}`;
+            document.getElementById('calc-taxable').innerText = `$${taxData.taxable.toLocaleString()}`;
+            document.getElementById('calc-total').innerText = `$${Math.round(taxData.taxOwed).toLocaleString()}`;
+
+            // Breakdown List
+            const breakdownHTML = taxData.breakdown.map(b => `
+                <div class="flex justify-between text-xs text-stone-600">
+                    <span>${(b.rate * 100).toFixed(0)}% on $${b.amount.toLocaleString()}</span>
+                    <span>$${Math.round(b.tax).toLocaleString()}</span>
+                </div>
+            `).join('');
+            document.getElementById('bracket-breakdown').innerHTML = breakdownHTML;
+
+            // Update Donut Chart
+            updateDistributionChart(p.gross, taxData.taxOwed);
+
+            // Update Strategy Section
+            document.getElementById('strategy-title').innerText = p.strategyTitle;
+            document.getElementById('strategy-desc').innerText = p.strategyDesc;
+            renderStrategyModule(id, taxData.taxable);
+        }
+
+        function updateDistributionChart(gross, tax) {
+            const ctx = document.getElementById('taxDistributionChart').getContext('2d');
+            const net = gross - tax;
+
+            if (charts['dist']) charts['dist'].destroy();
+
+            charts['dist'] = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Tax Owed', 'Take Home Pay'],
+                    datasets: [{
+                        data: [tax, net],
+                        backgroundColor: ['#d97706', '#e7e5e4'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right' }
+                    }
+                }
+            });
+        }
+
+        function renderStrategyModule(personaId, taxableWageIncome) {
+            const container = document.getElementById('strategy-module');
+            const takeaway = document.getElementById('strategy-takeaway');
+            
+            if (personaId === 'alex') {
+                // Alex: Slider for Gains
+                container.innerHTML = `
+                    <div class="mb-4">
+                        <label class="block text-xs uppercase font-bold text-stone-400 mb-2">Simulate Capital Gains Profit</label>
+                        <input type="range" id="alex-slider" min="0" max="30000" step="1000" value="5000" class="w-full accent-amber-500" oninput="updateAlexStrategy(${taxableWageIncome})">
+                        <div class="flex justify-between text-sm mt-2">
+                            <span>Gain: <span id="alex-gain-val" class="font-bold text-white">$5,000</span></span>
+                            <span>Total Taxable: <span id="alex-total-val" class="font-mono">${(taxableWageIncome + 5000).toLocaleString()}</span></span>
+                        </div>
+                    </div>
+                    <div class="h-2 bg-stone-700 rounded-full relative mt-6">
+                        <div id="alex-bar" class="h-full bg-green-500 rounded-full transition-all duration-300" style="width: 50%"></div>
+                        <div class="absolute -top-6 right-0 text-xs text-stone-400">0% Limit ($48,350)</div>
+                        <div class="absolute top-0 right-0 h-4 w-0.5 bg-red-500 -mt-1"></div>
+                    </div>
+                `;
+                updateAlexStrategy(taxableWageIncome); // init
+            } 
+            else if (personaId === 'jordan') {
+                // Jordan: Short vs Long Toggle
+                container.innerHTML = `
+                    <div class="flex justify-center bg-stone-700 rounded-lg p-1 mb-4">
+                        <button onclick="updateJordanStrategy(false)" id="jordan-short" class="flex-1 py-2 rounded text-sm font-bold bg-amber-600 text-white transition">Sell < 1 Year</button>
+                        <button onclick="updateJordanStrategy(true)" id="jordan-long" class="flex-1 py-2 rounded text-sm font-bold text-stone-400 hover:text-white transition">Sell > 1 Year</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 text-center">
+                        <div class="bg-stone-900/50 p-3 rounded border border-stone-600">
+                            <div class="text-xs text-stone-400">Profit</div>
+                            <div class="font-bold text-lg text-white">$10,000</div>
+                        </div>
+                        <div class="bg-stone-900/50 p-3 rounded border border-stone-600">
+                            <div class="text-xs text-stone-400">Tax Rate Applied</div>
+                            <div id="jordan-rate" class="font-bold text-lg text-amber-400">22%</div>
+                        </div>
+                    </div>
+                `;
+                updateJordanStrategy(false); // init
+            }
+            else if (personaId === 'casey') {
+                // Casey: ROI Comparison
+                const wageTax = 200000 * 0.32; // Marginal rate
+                const capTax = 200000 * 0.15;
+                const savings = wageTax - capTax;
+                
+                container.innerHTML = `
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center p-3 bg-stone-900/50 rounded border border-stone-600">
+                            <div>
+                                <div class="text-xs text-stone-400">Option A: Flip Quickly (Wage)</div>
+                                <div class="text-xs text-red-400">Taxed at 32%</div>
+                            </div>
+                            <div class="font-mono text-red-400">Tax: -$${wageTax.toLocaleString()}</div>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-stone-900/50 rounded border border-green-900/50">
+                            <div>
+                                <div class="text-xs text-stone-400">Option B: Hold 1 Year+ (LTCG)</div>
+                                <div class="text-xs text-green-400">Taxed at 15%</div>
+                            </div>
+                            <div class="font-mono text-green-400">Tax: -$${capTax.toLocaleString()}</div>
+                        </div>
+                    </div>
+                `;
+                takeaway.innerHTML = `<span class="font-bold text-white">Result:</span> Casey saves <span class="text-green-400 font-bold">$${savings.toLocaleString()}</span> simply by holding the asset longer.`;
+            }
+            else if (personaId === 'morgan') {
+                // Morgan: Salary vs Equity
+                const wageTax = 100000 * 0.37;
+                const capTax = 100000 * 0.20;
+                
+                container.innerHTML = `
+                    <div class="grid grid-cols-2 gap-4 h-32">
+                        <div class="flex flex-col justify-end bg-stone-700 rounded relative group hover:bg-red-900/30 transition p-2 text-center cursor-pointer border border-transparent hover:border-red-500">
+                            <div class="text-xs mb-1">Take Salary</div>
+                            <div class="h-full bg-stone-500 w-full rounded relative overflow-hidden">
+                                <div class="absolute bottom-0 w-full bg-red-500 flex items-center justify-center text-xs font-bold text-white" style="height: 37%">37% Tax</div>
+                            </div>
+                            <div class="mt-1 font-mono text-xs text-stone-300">Net: $63k</div>
+                        </div>
+                        <div class="flex flex-col justify-end bg-stone-700 rounded relative group hover:bg-green-900/30 transition p-2 text-center cursor-pointer border border-transparent hover:border-green-500">
+                            <div class="text-xs mb-1">Take Stock Options</div>
+                            <div class="h-full bg-stone-500 w-full rounded relative overflow-hidden">
+                                <div class="absolute bottom-0 w-full bg-green-500 flex items-center justify-center text-xs font-bold text-white" style="height: 20%">20% Tax</div>
+                            </div>
+                            <div class="mt-1 font-mono text-xs text-stone-300">Net: $80k</div>
+                        </div>
+                    </div>
+                `;
+                 takeaway.innerHTML = `<span class="font-bold text-white">The Executive Edge:</span> By choosing equity, Morgan pays nearly half the tax rate of a high-wage worker. Savings: $17,000.`;
+            }
+        }
+
+        // --- SPECIFIC STRATEGY HANDLERS ---
+
+        function updateAlexStrategy(baseTaxable) {
+            const slider = document.getElementById('alex-slider');
+            const gain = parseInt(slider.value);
+            const total = baseTaxable + gain;
+            const threshold = 48350;
+            const pct = Math.min(100, (total / threshold) * 100);
+            
+            document.getElementById('alex-gain-val').innerText = `$${gain.toLocaleString()}`;
+            document.getElementById('alex-total-val').innerText = `$${total.toLocaleString()}`;
+            
+            const bar = document.getElementById('alex-bar');
+            bar.style.width = `${pct}%`;
+            
+            const takeaway = document.getElementById('strategy-takeaway');
+            
+            if (total <= threshold) {
+                bar.className = "h-full bg-green-500 rounded-full transition-all duration-300";
+                takeaway.innerHTML = `✅ <b>Success!</b> Total income is under $48,350. Alex pays <b>$0 tax</b> on the $${gain.toLocaleString()} profit.`;
+            } else {
+                bar.className = "h-full bg-red-500 rounded-full transition-all duration-300";
+                takeaway.innerHTML = `⚠️ <b>Limit Exceeded.</b> Total income is over $48,350. Alex will owe <b>15% tax</b> on the gains above the line.`;
+            }
+        }
+
+        function updateJordanStrategy(isLongTerm) {
+            // UI Toggle
+            const btnShort = document.getElementById('jordan-short');
+            const btnLong = document.getElementById('jordan-long');
+            const rateDisplay = document.getElementById('jordan-rate');
+            const takeaway = document.getElementById('strategy-takeaway');
+            
+            if (isLongTerm) {
+                btnShort.classList.replace('bg-amber-600', 'text-stone-400');
+                btnShort.classList.remove('text-white');
+                btnLong.classList.remove('text-stone-400');
+                btnLong.classList.add('bg-green-600', 'text-white');
+                
+                rateDisplay.innerText = "15%";
+                rateDisplay.className = "font-bold text-lg text-green-400";
+                takeaway.innerHTML = `<b>Smart Move.</b> By waiting 2 extra months (13 months total), tax drops to 15%.<br>Tax Bill: $1,500. Net Profit: <b>$8,500</b>.`;
+            } else {
+                btnLong.classList.replace('bg-green-600', 'text-stone-400');
+                btnLong.classList.remove('text-white');
+                btnShort.classList.remove('text-stone-400');
+                btnShort.classList.add('bg-amber-600', 'text-white');
+                
+                // Jordan is in 22% bracket
+                rateDisplay.innerText = "22%"; 
+                rateDisplay.className = "font-bold text-lg text-amber-400";
+                takeaway.innerHTML = `<b>Active Rate Applied.</b> Selling at 11 months counts as active income.<br>Tax Bill: $2,200. Net Profit: <b>$7,800</b>.`;
+            }
+        }
+
+        // --- CALCULATOR SECTION LOGIC ---
+        function calculateCustomTax() {
+            const input = document.getElementById('custom-income');
+            const income = parseFloat(input.value) || 0;
+            const data = calculateTax(income);
+            
+            document.getElementById('res-taxable').innerText = `$${data.taxable.toLocaleString()}`;
+            document.getElementById('res-total').innerText = `$${Math.round(data.taxOwed).toLocaleString()}`;
+            
+            const effectiveRate = income > 0 ? ((data.taxOwed / income) * 100).toFixed(1) : "0.0";
+            document.getElementById('res-effective').innerText = `${effectiveRate}%`;
+
+            // Draw Custom Chart
+            // We want to visualize the buckets filled
+            const ctx = document.getElementById('customTaxChart').getContext('2d');
+            
+            // Prepare data for buckets
+            // We need to show how much of the taxable income falls into each bucket
+            let buckets = [];
+            let prev = 0;
+            let remainingTaxable = data.taxable;
+            
+            // Labels for chart
+            const labels = ["10%", "12%", "22%", "24%", "32%", "35%", "37%"];
+            
+            // Calculate filled amount per bracket
+            const bucketData = WAGE_BRACKETS.map((b, i) => {
+                const width = (b.limit === Infinity ? 1000000 : b.limit) - prev; // Width of this bucket
+                let filled = 0;
+                
+                if (remainingTaxable > 0) {
+                    filled = Math.min(remainingTaxable, width);
+                    remainingTaxable -= filled;
+                }
+                prev = b.limit;
+                return filled;
+            });
+
+            if (charts['custom']) charts['custom'].destroy();
+            
+            charts['custom'] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Income in Bracket ($)',
+                        data: bucketData,
+                        backgroundColor: [
+                            '#fbbf24', '#f59e0b', '#d97706', '#b45309', '#92400e', '#78350f', '#451a03'
+                        ],
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Amount Taxed at this Rate ($)' }
+                        },
+                        x: {
+                            title: { display: true, text: 'Tax Bracket Rate' }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `$${context.raw.toLocaleString()} taxed at ${context.label}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize
+        window.onload = function() {
+            loadPersona('alex');
+        };
+
+    </script>
+</body>
+</html>
